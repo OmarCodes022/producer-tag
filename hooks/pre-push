@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# producer-tag pre-push hook: plays your tag, then chains to any repo-local
+# pre-push hook so we don't trample on existing lint/secret-scan setups.
+
+TAG="$HOME/.producer-tag/tag.wav"
+[ -f "$TAG" ] && afplay "$TAG" >/dev/null 2>&1 &
+
+repo_hooks="$(git rev-parse --git-path hooks 2>/dev/null || true)"
+local_hook="$repo_hooks/pre-push"
+
+if [ -n "$repo_hooks" ] && [ -x "$local_hook" ] && [ "$local_hook" != "$0" ]; then
+  exec "$local_hook" "$@"
+fi
+
+exit 0
