@@ -1,0 +1,57 @@
+{
+  "name": "producer-tag",
+  "displayName": "Producer Tag",
+  "description": "Play your personal audio producer tag on every git push.",
+  "version": "0.1.0",
+  "publisher": "OmarCodes022",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/omarCode0822/producer-tag"
+  },
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": ["Other", "SCM Providers"],
+  "keywords": ["git", "push", "audio", "producer", "fun"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      { "command": "producerTag.play",       "title": "Producer Tag: Play" },
+      { "command": "producerTag.setPhrase",  "title": "Producer Tag: Set Phrase" },
+      { "command": "producerTag.restyle",    "title": "Producer Tag: Change Style" },
+      { "command": "producerTag.install",    "title": "Producer Tag: Install Git Hook" },
+      { "command": "producerTag.uninstall",  "title": "Producer Tag: Uninstall Git Hook" },
+      { "command": "producerTag.status",     "title": "Producer Tag: Show Status" }
+    ],
+    "configuration": {
+      "title": "Producer Tag",
+      "properties": {
+        "producerTag.cliPath": {
+          "type": "string",
+          "default": "producer-tag",
+          "description": "Path to the producer-tag CLI. Leave as 'producer-tag' if it's on your PATH."
+        },
+        "producerTag.showStatusBar": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the current style in the status bar."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "watch": "tsc -w -p .",
+    "vscode:prepublish": "npm run build",
+    "package": "vsce package",
+    "publish": "vsce publish"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.80.0",
+    "@vscode/vsce": "^2.22.0",
+    "typescript": "^5.3.0"
+  }
+}
