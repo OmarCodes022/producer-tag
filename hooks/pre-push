@@ -3,7 +3,26 @@
 # pre-push hook so we don't trample on existing lint/secret-scan setups.
 
 TAG="$HOME/.producer-tag/tag.wav"
-[ -f "$TAG" ] && afplay "$TAG" >/dev/null 2>&1 &
+
+play_bg() {
+  local f="$1"
+  [ -f "$f" ] || return
+  if command -v play >/dev/null 2>&1; then
+    play -q "$f" >/dev/null 2>&1 &
+  elif command -v afplay >/dev/null 2>&1; then        # macOS fallback
+    afplay "$f" >/dev/null 2>&1 &
+  elif command -v paplay >/dev/null 2>&1; then        # Linux (pulse)
+    paplay "$f" >/dev/null 2>&1 &
+  elif command -v aplay >/dev/null 2>&1; then         # Linux (alsa)
+    aplay -q "$f" >/dev/null 2>&1 &
+  elif command -v powershell.exe >/dev/null 2>&1; then # Windows (Git Bash)
+    local win_f; win_f="$(cygpath -w "$f" 2>/dev/null || echo "$f")"
+    powershell.exe -NoProfile -Command "(New-Object Media.SoundPlayer '$win_f').PlaySync()" \
+      >/dev/null 2>&1 &
+  fi
+}
+
+play_bg "$TAG"
 
 repo_hooks="$(git rev-parse --git-path hooks 2>/dev/null || true)"
 local_hook="$repo_hooks/pre-push"
