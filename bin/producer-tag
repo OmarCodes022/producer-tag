@@ -194,7 +194,13 @@ cmd_play() {
 
 cmd_install() {
   mkdir -p "$HOOKS_DIR"
-  local self_dir; self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  local src="${BASH_SOURCE[0]}"
+  while [ -L "$src" ]; do
+    local dir; dir="$(cd -P "$(dirname "$src")" && pwd)"
+    src="$(readlink "$src")"
+    [[ "$src" != /* ]] && src="$dir/$src"
+  done
+  local self_dir; self_dir="$(cd -P "$(dirname "$src")/.." && pwd)"
   cp "$self_dir/hooks/pre-push" "$HOOKS_DIR/pre-push"
   chmod +x "$HOOKS_DIR/pre-push"
 
