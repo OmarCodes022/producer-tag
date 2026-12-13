@@ -48,6 +48,10 @@ How it works: push detection uses VS Code's built-in Git extension (no global gi
 
 macOS (`say` + `afplay`), Windows (PowerShell speech + player), Linux (`pw-play`, `paplay` or `aplay`; install `espeak-ng` to hear your phrase, otherwise the bundled tag plays).
 
+## History
+
+Producer Tag started as a macOS git hook. That first version is kept as it was in `hooks/`, `bin/` and `install.sh`.
+
 ## License
 
 [MIT](LICENSE)
