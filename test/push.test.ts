@@ -4,7 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
-import { AttemptTracker, Cooldown, detectPush, effectiveCooldown, HeadSnapshot, MIN_DEDUPE_MS } from '../src/push/detector';
+import { AttemptTracker, Cooldown, decidePush, detectPush, effectiveCooldown, HeadSnapshot, isPushReflogLine, lastReflogLine, MIN_DEDUPE_MS, reflogShowsNewPush } from '../src/push/detector';
 import { HOOK_SCRIPT, HOOK_SNIPPET, installHook, isManagedHook, planInstall, removeHook, SIGNAL_FILE, stripSnippet } from '../src/push/hook';
 
 const base: HeadSnapshot = { branch: 'main', commit: 'abc', upstream: 'origin/main', ahead: 2 };
@@ -32,6 +32,35 @@ test('detectPush: ignores commits, resets, checkouts, pulls and no-ops', () => {
 test('detectPush: force push after amend (diverged) still counts', () => {
   const diverged = { ...base, ahead: 1 };
   assert.equal(detectPush(diverged, { ...base, ahead: 0 }), 'push');
+});
+
+test('reflog fallback: a new "update by push" entry is a push, pulls and old entries are not', () => {
+  const push = 'aaa bbb Me <me@x> 1700000000 +0100\tupdate by push';
+  const pull = 'bbb ccc Me <me@x> 1700000100 +0100\tpull: fast-forward';
+  const fetch = 'ccc ddd Me <me@x> 1700000200 +0100\tfetch: fast-forward';
+  assert.equal(lastReflogLine(`${pull}\n${push}\n`), push);
+  assert.equal(lastReflogLine(''), undefined);
+  assert.ok(isPushReflogLine(push));
+  assert.ok(!isPushReflogLine(pull));
+  assert.ok(!isPushReflogLine(fetch));
+  assert.ok(!isPushReflogLine(undefined));
+  assert.ok(reflogShowsNewPush(pull, push), 'new push entry');
+  assert.ok(reflogShowsNewPush(null, push), 'first entry of a new reflog');
+  assert.ok(!reflogShowsNewPush(push, push), 'same entry seen again');
+  assert.ok(!reflogShowsNewPush(push, fetch), 'fetch');
+  assert.ok(!reflogShowsNewPush(undefined, push), 'baseline not read yet');
+});
+
+test('decidePush: reflog wins when present, snapshots cover the rest', () => {
+  const push = 'aaa bbb Me <me@x> 1700000000 +0100\tupdate by push';
+  const older = 'zzz aaa Me <me@x> 1699999999 +0100\tupdate by push';
+  const same = { sameUpstream: true };
+  assert.equal(decidePush(undefined, { ...same, prevLine: older, nextLine: push }), 'push', 'commit+push in one refresh');
+  assert.equal(decidePush('push', { ...same, prevLine: push, nextLine: push }), undefined, 'already announced from the reflog');
+  assert.equal(decidePush('push', { ...same, prevLine: null, nextLine: undefined }), 'push', 'no reflog: snapshot heuristic');
+  assert.equal(decidePush('push', { ...same, prevLine: undefined, nextLine: push }), 'push', 'baseline not read yet');
+  assert.equal(decidePush('publish', { sameUpstream: false, prevLine: null, nextLine: push }), 'publish');
+  assert.equal(decidePush(undefined, { sameUpstream: false, prevLine: null, nextLine: push }), undefined, 'upstream switched');
 });
 
 test('Cooldown and dedupe floor', () => {

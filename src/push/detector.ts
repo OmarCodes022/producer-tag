@@ -45,6 +45,52 @@ export function detectPush(prev: HeadSnapshot | undefined, next: HeadSnapshot): 
   return undefined;
 }
 
+/**
+ * When a commit and a push happen back to back (for example
+ * `git commit -am x && git push` in a terminal), the Git extension may only
+ * refresh once, after both, so the snapshots never show `ahead > 0` and
+ * `detectPush` cannot tell the push from a pull or a reset. Git records the
+ * cause of every remote-tracking ref update in its reflog, and a push is
+ * logged as "update by push", so the last line of the upstream's reflog
+ * settles it.
+ */
+export function lastReflogLine(content: string): string | undefined {
+  const lines = content.split('\n').filter((l) => l.trim() !== '');
+  return lines.length ? lines[lines.length - 1] : undefined;
+}
+
+export function isPushReflogLine(line: string | undefined): boolean {
+  if (!line) return false;
+  const tab = line.indexOf('\t');
+  return tab >= 0 && line.slice(tab + 1).trim() === 'update by push';
+}
+
+/**
+ * True when the upstream's reflog gained a new "update by push" entry since
+ * `prevLine` was read. `prevLine` undefined means the reflog was not read
+ * yet, so nothing is new.
+ */
+export function reflogShowsNewPush(prevLine: string | undefined | null, nextLine: string | undefined): boolean {
+  if (prevLine === undefined) return false;
+  return nextLine !== undefined && nextLine !== prevLine && isPushReflogLine(nextLine);
+}
+
+/**
+ * Combines both signals for one state change. When the upstream has a
+ * reflog it is the source of truth for pushes (each entry plays once, even if
+ * the Git extension reports stale or merged states); the snapshot heuristic
+ * covers repositories without one, and first pushes (`publish`).
+ */
+export function decidePush(
+  snapshotKind: PushKind | undefined,
+  reflog: { sameUpstream: boolean; prevLine: string | undefined | null; nextLine: string | undefined },
+): PushKind | undefined {
+  if (snapshotKind === 'publish') return 'publish';
+  const hasReflog = reflog.sameUpstream && reflog.prevLine !== undefined && (reflog.prevLine !== null || reflog.nextLine !== undefined);
+  if (!hasReflog) return snapshotKind;
+  return reflogShowsNewPush(reflog.prevLine, reflog.nextLine) ? 'push' : undefined;
+}
+
 /** Rate limiter: at most one tag per `cooldownMs` (globally). */
 export class Cooldown {
   private last = Number.NEGATIVE_INFINITY;

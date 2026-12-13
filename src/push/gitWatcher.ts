@@ -2,10 +2,11 @@
  * Wires the pure push detector to VS Code's built-in Git extension, plus a
  * watcher for the optional pre-push hook's signal file.
  */
+import * as fs from 'fs';
 import * as vscode from 'vscode';
 import type { API, GitExtension, Repository } from '../git/git';
-import { gitDirOf, SIGNAL_FILE } from './hook';
-import { detectPush, HeadSnapshot, PushKind } from './detector';
+import { gitDirOf, gitPathOf, SIGNAL_FILE } from './hook';
+import { decidePush, detectPush, HeadSnapshot, lastReflogLine, PushKind } from './detector';
 
 export type PushListener = (event: { repoRoot: string; kind: PushKind | 'attempt' }) => void;
 
@@ -67,15 +68,49 @@ export class GitPushWatcher implements vscode.Disposable {
   private track(repo: Repository): void {
     const key = repo.rootUri.toString();
     if (this.repos.has(key)) return;
-    const entry = { snapshot: snapshotOf(repo), disposables: [] as vscode.Disposable[] };
+    const root = repo.rootUri.fsPath;
+    const entry = {
+      snapshot: snapshotOf(repo),
+      disposables: [] as vscode.Disposable[],
+      /** Last line of the upstream's reflog, read in order on each change. */
+      reflog: undefined as { upstream?: string; line?: string } | undefined,
+      queue: Promise.resolve(),
+    };
     this.repos.set(key, entry);
+
+    const readReflog = async (upstream: string | undefined): Promise<string | undefined> => {
+      if (!upstream) return undefined;
+      try {
+        const file = await gitPathOf(this.gitPath, root, `logs/refs/remotes/${upstream}`);
+        return lastReflogLine(await fs.promises.readFile(file, 'utf8'));
+      } catch {
+        return undefined;
+      }
+    };
+    const baseline = entry.snapshot.upstream;
+    entry.queue = readReflog(baseline).then((line) => {
+      entry.reflog = { upstream: baseline, line };
+    });
 
     entry.disposables.push(
       repo.state.onDidChange(() => {
+        const prev = entry.snapshot;
         const next = snapshotOf(repo);
-        const kind = detectPush(entry.snapshot, next);
         entry.snapshot = next;
-        if (kind) this.onPush({ repoRoot: repo.rootUri.fsPath, kind });
+        const snapshotKind = detectPush(prev, next);
+        // Read the upstream's reflog in order: it also catches a commit and
+        // push that landed in a single refresh, which the snapshots miss.
+        entry.queue = entry.queue.then(async () => {
+          const line = await readReflog(next.upstream);
+          const before = entry.reflog;
+          entry.reflog = { upstream: next.upstream, line };
+          const kind = decidePush(snapshotKind, {
+            sameUpstream: !!before && before.upstream === next.upstream,
+            prevLine: before ? (before.line ?? null) : undefined,
+            nextLine: line,
+          });
+          if (kind) this.onPush({ repoRoot: root, kind });
+        });
       }),
     );
 

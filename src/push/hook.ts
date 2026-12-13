@@ -59,6 +59,11 @@ export async function gitDirOf(gitPath: string, repoRoot: string): Promise<strin
   return git(gitPath, repoRoot, ['rev-parse', '--absolute-git-dir']);
 }
 
+/** Resolves a path inside the git dir (handles linked worktrees). */
+export async function gitPathOf(gitPath: string, repoRoot: string, rel: string): Promise<string> {
+  return path.resolve(repoRoot, await git(gitPath, repoRoot, ['rev-parse', '--git-path', rel]));
+}
+
 /** Respects core.hooksPath (husky and friends) and linked worktrees. */
 export async function hookFileOf(gitPath: string, repoRoot: string): Promise<string> {
   const hooksDir = await git(gitPath, repoRoot, ['rev-parse', '--git-path', 'hooks']);
