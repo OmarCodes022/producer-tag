@@ -1,0 +1,230 @@
+{
+  "name": "producer-tag",
+  "displayName": "Producer Tag",
+  "description": "You're the artist. Your code is the beat. Drops your personal, effects-processed audio tag every time you git push.",
+  "version": "1.0.0",
+  "publisher": "OmarCodes022",
+  "license": "MIT",
+  "author": "OmarCodes022",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/OmarCodes022/producer-tag.git"
+  },
+  "bugs": {
+    "url": "https://github.com/OmarCodes022/producer-tag/issues"
+  },
+  "homepage": "https://github.com/OmarCodes022/producer-tag#readme",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "SCM Providers",
+    "Other"
+  ],
+  "keywords": [
+    "git",
+    "push",
+    "audio",
+    "sound",
+    "producer tag",
+    "music",
+    "fun",
+    "hip hop",
+    "text to speech"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Push detection and preview work everywhere. Installing the optional git hook is disabled in untrusted workspaces."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "producerTag.play",
+        "title": "Play Tag",
+        "category": "Producer Tag",
+        "icon": "$(megaphone)"
+      },
+      {
+        "command": "producerTag.setCustomTag",
+        "title": "Set Custom Tag",
+        "category": "Producer Tag"
+      },
+      {
+        "command": "producerTag.toggle",
+        "title": "Toggle",
+        "category": "Producer Tag"
+      },
+      {
+        "command": "producerTag.chooseStyle",
+        "title": "Choose Effect Style",
+        "category": "Producer Tag"
+      },
+      {
+        "command": "producerTag.installHook",
+        "title": "Install Pre-Push Hook in This Repository (optional)",
+        "category": "Producer Tag",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "producerTag.removeHook",
+        "title": "Remove Pre-Push Hook from This Repository",
+        "category": "Producer Tag"
+      },
+      {
+        "command": "producerTag.showLog",
+        "title": "Show Log",
+        "category": "Producer Tag"
+      }
+    ],
+    "configuration": {
+      "title": "Producer Tag",
+      "properties": {
+        "producerTag.enabled": {
+          "type": "boolean",
+          "default": true,
+          "order": 0,
+          "description": "Play your tag when you push."
+        },
+        "producerTag.source": {
+          "type": "string",
+          "enum": [
+            "tts",
+            "bundled",
+            "file"
+          ],
+          "enumDescriptions": [
+            "Speak `#producerTag.tagText#` with your OS text-to-speech voice, then run it through the effect style. Falls back to the bundled tag if no TTS engine is available.",
+            "Play one of the sounds shipped with the extension (`#producerTag.bundledTag#`). Needs nothing installed.",
+            "Play your own audio file (`#producerTag.customFile#`)."
+          ],
+          "default": "tts",
+          "order": 1,
+          "description": "Where your tag comes from."
+        },
+        "producerTag.tagText": {
+          "type": "string",
+          "default": "${user} on the beat",
+          "order": 2,
+          "maxLength": 200,
+          "markdownDescription": "The phrase your tag says (used when `#producerTag.source#` is `tts`). `${user}` is replaced with your OS user name."
+        },
+        "producerTag.style": {
+          "type": "string",
+          "enum": [
+            "metro",
+            "chop",
+            "khaled",
+            "clean"
+          ],
+          "enumDescriptions": [
+            "Dark: pitched down, bass boost, big hall reverb, slapback echo.",
+            "Chipmunk / drill: pitched up and sped up, short room reverb.",
+            "Hype: heavy compression, reverb, loud and in your face.",
+            "No vocal effects, just your voice over the 808."
+          ],
+          "default": "metro",
+          "order": 3,
+          "description": "Effect chain applied to the text-to-speech vocal."
+        },
+        "producerTag.voice": {
+          "type": "string",
+          "default": "",
+          "order": 4,
+          "markdownDescription": "Text-to-speech voice name. Platform specific (for example `Samantha` on macOS, `Microsoft David Desktop` on Windows, `en-us+m3` for espeak-ng on Linux). Leave empty for the system default."
+        },
+        "producerTag.boomVolume": {
+          "type": "number",
+          "default": 0.7,
+          "minimum": 0,
+          "maximum": 1,
+          "order": 5,
+          "description": "Level of the synthesized 808 boom layered under the vocal (0 turns it off)."
+        },
+        "producerTag.bundledTag": {
+          "type": "string",
+          "enum": [
+            "808",
+            "hats",
+            "riser"
+          ],
+          "enumDescriptions": [
+            "A deep 808 sub drop.",
+            "A hi-hat roll into an 808.",
+            "A white-noise riser that lands on an 808."
+          ],
+          "default": "808",
+          "order": 6,
+          "markdownDescription": "Which bundled sound to play when `#producerTag.source#` is `bundled` (and the fallback when text-to-speech is unavailable)."
+        },
+        "producerTag.customFile": {
+          "type": "string",
+          "default": "",
+          "order": 7,
+          "markdownDescription": "Absolute path to your own audio file, used when `#producerTag.source#` is `file`. `~` expands to your home folder. WAV works everywhere; MP3 and other formats depend on your OS player (see README)."
+        },
+        "producerTag.volume": {
+          "type": "integer",
+          "default": 80,
+          "minimum": 0,
+          "maximum": 100,
+          "order": 8,
+          "description": "Playback volume, 0 to 100."
+        },
+        "producerTag.trigger": {
+          "type": "string",
+          "enum": [
+            "success",
+            "attempt"
+          ],
+          "enumDescriptions": [
+            "Play only after a push actually lands on the remote (detected through VS Code's built-in Git extension).",
+            "Also play the moment a push starts, even if it later fails. Terminal pushes need the optional pre-push hook for this."
+          ],
+          "default": "success",
+          "order": 9,
+          "description": "When the tag plays."
+        },
+        "producerTag.cooldownSeconds": {
+          "type": "number",
+          "default": 5,
+          "minimum": 0,
+          "maximum": 3600,
+          "order": 10,
+          "description": "Minimum number of seconds between two tags, so a burst of pushes does not turn into a remix."
+        },
+        "producerTag.showStatusBar": {
+          "type": "boolean",
+          "default": true,
+          "order": 11,
+          "description": "Show the Producer Tag button in the status bar."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "npm run typecheck && node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc -p . --noEmit",
+    "pretest": "tsc -p tsconfig.test.json",
+    "test": "node --test \"out/test/**/*.test.js\"",
+    "generate:tags": "tsc -p tsconfig.test.json && node out/scripts/generate-tags.js",
+    "vscode:prepublish": "node esbuild.mjs --production",
+    "package": "vsce package",
+    "publish:vsce": "vsce publish",
+    "publish:ovsx": "ovsx publish"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "1.85.0",
+    "@vscode/vsce": "^3.2.0",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.6.0"
+  }
+}
