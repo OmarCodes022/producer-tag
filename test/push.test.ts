@@ -85,6 +85,13 @@ const hasGit = (() => {
 
 test('hook install/remove on a real repo, and the hook signals the extension', { skip: !hasGit && 'git not installed' }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'producer-tag-'));
+  // Isolate from the developer's global/system git config: a global
+  // core.hooksPath (husky, older producer-tag CLI) would redirect the hook.
+  const savedEnv = { global: process.env.GIT_CONFIG_GLOBAL, nosystem: process.env.GIT_CONFIG_NOSYSTEM };
+  const emptyConfig = path.join(dir, 'empty-gitconfig');
+  fs.writeFileSync(emptyConfig, '');
+  process.env.GIT_CONFIG_GLOBAL = emptyConfig;
+  process.env.GIT_CONFIG_NOSYSTEM = '1';
   try {
     execFileSync('git', ['init', '-q', dir]);
     const res = await installHook('git', dir);
@@ -107,6 +114,13 @@ test('hook install/remove on a real repo, and the hook signals the extension', {
     assert.equal((await removeHook('git', dir)).status, 'not-ours');
     assert.equal(fs.readFileSync(hookFile, 'utf8'), '#!/bin/sh\necho mine\n');
   } finally {
+    restoreEnv('GIT_CONFIG_GLOBAL', savedEnv.global);
+    restoreEnv('GIT_CONFIG_NOSYSTEM', savedEnv.nosystem);
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+function restoreEnv(key: string, value: string | undefined): void {
+  if (value === undefined) delete process.env[key];
+  else process.env[key] = value;
+}
