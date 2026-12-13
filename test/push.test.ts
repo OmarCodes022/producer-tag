@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { test } from 'node:test';
+import { AttemptTracker, Cooldown, detectPush, effectiveCooldown, HeadSnapshot, MIN_DEDUPE_MS } from '../src/push/detector';
+import { HOOK_SCRIPT, HOOK_SNIPPET, installHook, isManagedHook, planInstall, removeHook, SIGNAL_FILE, stripSnippet } from '../src/push/hook';
+
+const base: HeadSnapshot = { branch: 'main', commit: 'abc', upstream: 'origin/main', ahead: 2 };
+
+test('detectPush: ahead dropping to 0 on the same commit is a push', () => {
+  assert.equal(detectPush(base, { ...base, ahead: 0 }), 'push');
+});
+
+test('detectPush: first push with --set-upstream is a publish', () => {
+  assert.equal(detectPush({ branch: 'feat', commit: 'abc' }, { branch: 'feat', commit: 'abc', upstream: 'origin/feat', ahead: 0 }), 'publish');
+});
+
+test('detectPush: ignores commits, resets, checkouts, pulls and no-ops', () => {
+  assert.equal(detectPush(undefined, { ...base, ahead: 0 }), undefined, 'no previous state');
+  assert.equal(detectPush(base, { ...base, commit: 'def', ahead: 3 }), undefined, 'new commit');
+  assert.equal(detectPush(base, { ...base, commit: 'xyz', ahead: 0 }), undefined, 'reset to upstream');
+  assert.equal(detectPush(base, { ...base, branch: 'dev', ahead: 0 }), undefined, 'checkout');
+  assert.equal(detectPush({ ...base, ahead: 0 }, { ...base, ahead: 0 }), undefined, 'nothing changed');
+  assert.equal(detectPush(base, { ...base, ahead: 1 }), undefined, 'partial');
+  assert.equal(detectPush(base, { ...base, upstream: 'fork/main', ahead: 0 }), undefined, 'upstream switched');
+  assert.equal(detectPush({ branch: undefined, commit: 'abc' }, { branch: undefined, commit: 'abc' }), undefined, 'detached');
+  assert.equal(detectPush({ branch: 'f', commit: 'a' }, { branch: 'f', commit: 'a', upstream: 'origin/f', ahead: 1 }), undefined, 'upstream set but not pushed');
+});
+
+test('detectPush: force push after amend (diverged) still counts', () => {
+  const diverged = { ...base, ahead: 1 };
+  assert.equal(detectPush(diverged, { ...base, ahead: 0 }), 'push');
+});
+
+test('Cooldown and dedupe floor', () => {
+  let now = 0;
+  const c = new Cooldown(() => now);
+  assert.ok(c.tryAcquire(5000));
+  now = 4999;
+  assert.ok(!c.tryAcquire(5000));
+  now = 5000;
+  assert.ok(c.tryAcquire(5000));
+  c.reset();
+  assert.ok(c.tryAcquire(5000));
+  assert.equal(effectiveCooldown(0), MIN_DEDUPE_MS);
+  assert.equal(effectiveCooldown(10_000), 10_000);
+});
+
+test('AttemptTracker suppresses the confirmation of an announced push', () => {
+  let now = 0;
+  const t = new AttemptTracker(60_000, () => now);
+  assert.equal(t.consumeSuccess('/r'), false);
+  t.markAttempt('C:\\Repo\\');
+  now = 30_000;
+  assert.equal(t.consumeSuccess('c:/repo'), true);
+  assert.equal(t.consumeSuccess('c:/repo'), false, 'consumed once');
+  t.markAttempt('/r');
+  now = 200_000;
+  assert.equal(t.consumeSuccess('/r'), false, 'stale attempt');
+});
+
+test('hook content and install planning', () => {
+  assert.ok(HOOK_SCRIPT.startsWith('#!/bin/sh\n'));
+  assert.ok(isManagedHook(HOOK_SCRIPT));
+  assert.ok(HOOK_SCRIPT.includes(SIGNAL_FILE));
+  assert.ok(!HOOK_SCRIPT.includes('\r'), 'LF line endings so sh works on Windows too');
+  assert.deepEqual(planInstall(undefined), { action: 'create' });
+  assert.deepEqual(planInstall('  \n'), { action: 'create' });
+  assert.deepEqual(planInstall(HOOK_SCRIPT), { action: 'update' });
+  assert.deepEqual(planInstall('#!/bin/sh\nnpm run lint\n'), { action: 'conflict' });
+  const theirs = `#!/bin/sh\nnpm test\n${HOOK_SNIPPET}\nexit 0\n`;
+  assert.equal(stripSnippet(theirs), '#!/bin/sh\nnpm test\nexit 0\n');
+});
+
+const hasGit = (() => {
+  try {
+    execFileSync('git', ['--version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+test('hook install/remove on a real repo, and the hook signals the extension', { skip: !hasGit && 'git not installed' }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'producer-tag-'));
+  try {
+    execFileSync('git', ['init', '-q', dir]);
+    const res = await installHook('git', dir);
+    assert.equal(res.status, 'installed');
+    const hookFile = path.join(dir, '.git', 'hooks', 'pre-push');
+    assert.equal(fs.readFileSync(hookFile, 'utf8'), HOOK_SCRIPT);
+    assert.equal((await installHook('git', dir)).status, 'updated');
+
+    if (process.platform !== 'win32') {
+      execFileSync(hookFile, ['origin', 'https://example.invalid/repo.git'], { cwd: dir, input: '' });
+      assert.ok(fs.existsSync(path.join(dir, '.git', SIGNAL_FILE)), 'hook wrote the signal file');
+    }
+
+    assert.equal((await removeHook('git', dir)).status, 'removed');
+    assert.ok(!fs.existsSync(hookFile));
+    assert.equal((await removeHook('git', dir)).status, 'absent');
+
+    fs.writeFileSync(hookFile, '#!/bin/sh\necho mine\n');
+    assert.equal((await installHook('git', dir)).status, 'conflict');
+    assert.equal((await removeHook('git', dir)).status, 'not-ours');
+    assert.equal(fs.readFileSync(hookFile, 'utf8'), '#!/bin/sh\necho mine\n');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
