@@ -213,7 +213,7 @@
     "watch": "node esbuild.mjs --watch",
     "typecheck": "tsc -p . --noEmit",
     "pretest": "tsc -p tsconfig.test.json",
-    "test": "node --test \"out/test/**/*.test.js\"",
+    "test": "node scripts/run-unit-tests.mjs",
     "generate:tags": "tsc -p tsconfig.test.json && node out/scripts/generate-tags.js",
     "vscode:prepublish": "node esbuild.mjs --production",
     "package": "vsce package",
