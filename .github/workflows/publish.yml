@@ -1,0 +1,28 @@
+name: Publish
+
+# Publishes the extension to Open VSX when a GitHub release is published.
+# Needs a repository secret OVSX_PAT (an Open VSX access token).
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  open-vsx:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm test
+      - name: Check the tag matches the package version
+        run: test "v$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME}"
+      - run: npx --yes @vscode/vsce package -o producer-tag.vsix
+      - name: Publish to Open VSX
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: npx --yes ovsx publish producer-tag.vsix -p "$OVSX_PAT"
