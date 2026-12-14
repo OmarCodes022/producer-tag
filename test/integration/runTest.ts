@@ -20,7 +20,23 @@ import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { runTests } from '@vscode/test-electron';
+import { downloadAndUnzipVSCode, runTests } from '@vscode/test-electron';
+
+/**
+ * VS Code 1.110+ renamed the macOS binary from Contents/MacOS/Electron to the
+ * product name, which @vscode/test-electron 2.x (the last line that runs on
+ * Node 20) still expects. Fall back to the only file in Contents/MacOS.
+ */
+function resolveExecutable(reported: string): string {
+  if (process.platform !== 'darwin' || fs.existsSync(reported)) return reported;
+  const dir = path.dirname(reported);
+  const files = fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isFile())
+    .map((e) => path.join(dir, e.name));
+  if (files.length !== 1) throw new Error(`cannot find the VS Code binary in ${dir}: ${files.join(', ')}`);
+  return files[0];
+}
 
 function realpath(p: string): string {
   // The native variant also expands Windows 8.3 short names (RUNNER~1), so
@@ -112,7 +128,9 @@ async function main(): Promise<void> {
   console.log(`integration: platform=${process.platform} tmp=${root} expectAudio=${expectAudio}`);
   try {
     await runTests({
-      version: process.env.VSCODE_TEST_VERSION || 'stable',
+      vscodeExecutablePath: resolveExecutable(
+        await downloadAndUnzipVSCode(process.env.VSCODE_TEST_VERSION || 'stable'),
+      ),
       extensionDevelopmentPath: extensionRoot,
       extensionTestsPath: path.join(__dirname, 'suite'),
       extensionTestsEnv: { ...gitEnv, PT_WS: ws, PT_REMOTE: remote, PT_EXPECT_AUDIO: expectAudio },
