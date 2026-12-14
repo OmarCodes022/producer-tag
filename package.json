@@ -214,6 +214,8 @@
     "typecheck": "tsc -p . --noEmit",
     "pretest": "tsc -p tsconfig.test.json",
     "test": "node scripts/run-unit-tests.mjs",
+    "pretest:integration": "npm run compile && tsc -p tsconfig.test.json",
+    "test:integration": "node out/test/integration/runTest.js",
     "generate:tags": "tsc -p tsconfig.test.json && node out/scripts/generate-tags.js",
     "vscode:prepublish": "node esbuild.mjs --production",
     "package": "vsce package",
@@ -223,6 +225,7 @@
   "devDependencies": {
     "@types/node": "^20.0.0",
     "@types/vscode": "1.85.0",
+    "@vscode/test-electron": "^2.5.2",
     "@vscode/vsce": "^3.2.0",
     "esbuild": "^0.24.0",
     "typescript": "^5.6.0"
