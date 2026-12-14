@@ -3,7 +3,8 @@ import * as path from 'node:path';
 import { test } from 'node:test';
 import { DEFAULTS, expandHome, expandTagText, isAbsoluteAnyOs, renderCacheKey, resolveConfig } from '../src/config';
 
-const env = { username: 'nova', homedir: '/home/nova' };
+// A home folder that is absolute on the OS running the tests, as os.homedir() is.
+const env = { username: 'nova', homedir: process.platform === 'win32' ? 'C:\\Users\\nova' : '/home/nova' };
 
 test('defaults resolve cleanly with no warnings', () => {
   const c = resolveConfig({}, env);
@@ -50,7 +51,7 @@ test('tag text: placeholders, whitespace, empty and too long', () => {
 test('custom file: home expansion and absolute path validation', () => {
   const c = resolveConfig({ source: 'file', customFile: '~/tags/me.wav' }, env);
   assert.equal(c.source, 'file');
-  assert.equal(c.customFile, path.join('/home/nova', 'tags/me.wav'));
+  assert.equal(c.customFile, path.join(env.homedir, 'tags/me.wav'));
 
   const rel = resolveConfig({ source: 'file', customFile: 'tags/me.wav' }, env);
   assert.equal(rel.customFile, '');

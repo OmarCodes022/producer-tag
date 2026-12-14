@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux: a PulseAudio null sink gives paplay a real output to play into.
+          - os: ubuntu-latest
+            expect_audio: '1'
+          # Windows runners have no audio device: the suite checks the
+          # PowerShell player was spawned right and the WAV it got is valid.
+          - os: windows-latest
+            expect_audio: '0'
+          - os: macos-latest
+            expect_audio: '1'
+    env:
+      PT_EXPECT_AUDIO: ${{ matrix.expect_audio }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install Linux audio and text-to-speech
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q espeak-ng pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=ci_null
+          pactl set-default-sink ci_null
+          pactl info | grep -i 'default sink'
+          for p in pw-play paplay aplay espeak-ng; do printf '%s: %s\n' "$p" "$(command -v $p || echo missing)"; done
+
+      - run: npm ci
+      - run: npm run compile
+      - run: npm test
+
+      - name: Integration tests (Linux, under xvfb)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:integration
+
+      - name: Integration tests
+        if: runner.os != 'Linux'
+        run: npm run test:integration
