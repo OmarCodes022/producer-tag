@@ -1,8 +1,21 @@
+<div align="center">
+
 # Producer Tag
 
-**You're the artist. Your code is the beat.**
+### You're the artist. Your code is the beat.
 
-A VS Code extension that plays your own producer-style audio tag every time you `git push`.
+**Every `git push` drops your personal, effects-processed producer tag.**
+
+![VS Code](https://img.shields.io/badge/VS%20Code-extension-007ACC?logo=visualstudiocode&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Platforms](https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-supported-444)
+![License](https://img.shields.io/badge/license-MIT-green)
+
+</div>
+
+---
+
+Every hit record opens with a tag: a producer's name, pitched down, drenched in reverb, riding an 808. Producers like Metro Boomin made the tag as iconic as the beat. Producer Tag brings that energy to your workflow: write the code, push it, and your tag announces the drop.
 
 ## Install
 
