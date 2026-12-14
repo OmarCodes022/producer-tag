@@ -20,15 +20,11 @@ Every hit record opens with a tag: a producer's name, pitched down, drenched in 
 
 ## Install
 
-**VSIX (now):** build it, then install it.
+Install **Producer Tag** from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=OmarCodes022.producer-tag), or:
 
 ```bash
-git clone https://github.com/OmarCodes022/producer-tag.git && cd producer-tag
-npm ci && npx vsce package
-code --install-extension producer-tag-1.0.0.vsix
+code --install-extension OmarCodes022.producer-tag
 ```
-
-**Marketplace / Open VSX:** coming later.
 
 ## Usage
 
