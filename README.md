@@ -6,6 +6,7 @@
 
 **Every `git push` drops your personal, effects-processed producer tag.**
 
+[![CI](https://github.com/OmarCodes022/producer-tag/actions/workflows/ci.yml/badge.svg)](https://github.com/OmarCodes022/producer-tag/actions/workflows/ci.yml)
 ![VS Code](https://img.shields.io/badge/VS%20Code-extension-007ACC?logo=visualstudiocode&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![Platforms](https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-supported-444)
